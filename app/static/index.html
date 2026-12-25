@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocuPulse RAG</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-muted: #f0f3f7;
+      --border: #d8dee6;
+      --border-strong: #b8c2cf;
+      --text: #161b22;
+      --text-muted: #59636e;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-text: #1d4ed8;
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --err: #b91c1c;
+      --err-soft: #fef2f2;
+      --err-border: #fecaca;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-muted: #1f2630;
+        --border: #30363d;
+        --border-strong: #484f58;
+        --text: #e6edf3;
+        --text-muted: #9198a1;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+        --accent-soft: rgba(59, 130, 246, 0.14);
+        --accent-text: #93c5fd;
+        --ok: #4ade80;
+        --ok-soft: rgba(34, 197, 94, 0.12);
+        --ok-border: rgba(74, 222, 128, 0.35);
+        --warn: #fbbf24;
+        --warn-soft: rgba(245, 158, 11, 0.12);
+        --warn-border: rgba(251, 191, 36, 0.35);
+        --err: #f87171;
+        --err-soft: rgba(239, 68, 68, 0.12);
+        --err-border: rgba(248, 113, 113, 0.35);
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-pill.ready {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: var(--ok-border);
+    }
+
+    .status-pill.ready .status-dot {
+      background: var(--ok);
+    }
+
+    .status-pill.offline {
+      color: var(--err);
+      background: var(--err-soft);
+      border-color: var(--err-border);
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--err);
+    }
+
+    .config-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .inline-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .key-wrap {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .key-wrap:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .key-wrap input {
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      width: 190px;
+      outline: none;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .key-wrap button {
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .key-wrap button:hover {
+      color: var(--text);
+      background: var(--surface-muted);
+    }
+
+    /* Main grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      flex: 1;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Inputs & buttons */
+    .input, .textarea, .select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input.compact {
+      width: 135px;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .input.invalid, .textarea.invalid {
+      border-color: var(--err);
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .hint.error {
+      color: var(--err);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-muted);
+      border-color: var(--border-strong);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--err);
+      border-color: var(--err-border);
+      background: var(--err-soft);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--err);
+      color: #fff;
+      border-color: var(--err);
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-muted);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+      margin-bottom: 12px;
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 16px 12px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--bg);
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 10px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dropzone-title {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .dropzone-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .dropzone input[type="file"] {
+      display: none;
+    }
+
+    /* Alerts */
+    .alert {
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      margin-top: 10px;
+      word-break: break-word;
+    }
+
+    .alert.ok {
+      background: var(--ok-soft);
+      border-color: var(--ok-border);
+      color: var(--ok);
+    }
+
+    .alert.warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+      color: var(--warn);
+    }
+
+    .alert.err {
+      background: var(--err-soft);
+      border-color: var(--err-border);
+      color: var(--err);
+    }
+
+    /* Document list */
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .doc-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .doc-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .doc-title {
+      font-weight: 600;
+      font-size: 13px;
+      word-break: break-word;
+    }
+
+    .doc-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .doc-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .doc-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 18px 8px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    /* Ask pane */
+    .ask-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ask-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .ask-options {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      background: var(--surface-muted);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .ask-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Answer card */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+
+    .badge.ok {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: var(--ok-border);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    .badge.info {
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border-color: rgba(37, 99, 235, 0.3);
+    }
+
+    .answer-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 14px;
+      line-height: 1.65;
+      min-height: 24px;
+    }
+
+    .cite-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 5px;
+      margin: 0 1px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border: 1px solid rgba(37, 99, 235, 0.3);
+      border-radius: 4px;
+      cursor: pointer;
+      vertical-align: baseline;
+    }
+
+    .cite-chip:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .telemetry {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+    }
+
+    .telemetry span {
+      background: var(--surface-muted);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    /* Sources */
+    .sources-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .source-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: var(--bg);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .source-card.highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .source-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .source-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .source-title {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .source-section {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-family: var(--mono);
+    }
+
+    .source-excerpt {
+      font-size: 12.5px;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.5;
+    }
+
+    .source-scores {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .source-scores span {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .cursor-blink::after {
+      content: "▌";
+      margin-left: 2px;
+      color: var(--accent);
+      animation: blink 0.9s steps(2, start) infinite;
+    }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">D</div>
+        <h1>DocuPulse RAG</h1>
+        <span id="status-pill" class="status-pill" title="GET /ready status">
+          <span class="status-dot"></span>
+          <span id="status-text">Checking…</span>
+        </span>
+      </div>
+
+      <div class="config-bar">
+        <div class="inline-field">
+          <label for="namespace-input">Namespace</label>
+          <input id="namespace-input" class="input compact" type="text" value="default" maxlength="64"
+                 spellcheck="false" autocomplete="off" placeholder="default">
+        </div>
+
+        <div class="inline-field">
+          <label for="api-key-input">API Key</label>
+          <div class="key-wrap">
+            <input id="api-key-input" type="password" placeholder="X-API-Key"
+                   spellcheck="false" autocomplete="off">
+            <button id="toggle-key-btn" type="button" title="Show/hide API key">Show</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left sidebar: Knowledge Base -->
+      <aside class="sidebar">
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Add Document</h2>
+            <span class="hint">Idempotent by ID</span>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button id="tab-upload" class="tab active" type="button" role="tab" aria-selected="true">Upload File</button>
+            <button id="tab-paste" class="tab" type="button" role="tab" aria-selected="false">Paste Text</button>
+          </div>
+
+          <!-- Upload tab -->
+          <form id="upload-form" novalidate>
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a .md or .txt file">
+              <input id="file-input" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown">
+              <div id="dropzone-title" class="dropzone-title">Drop .md / .txt file or click to browse</div>
+              <div id="dropzone-sub" class="dropzone-sub">UTF-8 text only · 20+ chars · up to ~250 KB</div>
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <label for="upload-doc-id">Document ID *</label>
+                <span class="hint">A-Z, 0-9, . _ -</span>
+              </div>
+              <input id="upload-doc-id" class="input" type="text" maxlength="128"
+                     spellcheck="false" placeholder="e.g. refund-policy">
+            </div>
+
+            <div class="field">
+              <label for="upload-title">Title (optional)</label>
+              <input id="upload-title" class="input" type="text" maxlength="200"
+                     placeholder="Defaults to filename">
+            </div>
+
+            <button id="upload-btn" class="btn btn-primary btn-full" type="submit">Upload &amp; Index</button>
+          </form>
+
+          <!-- Paste tab -->
+          <form id="paste-form" class="hidden" novalidate>
+            <div class="field">
+              <div class="field-row">
+                <label for="paste-doc-id">Document ID *</label>
+                <span class="hint">A-Z, 0-9, . _ -</span>
+              </div>
+              <input id="paste-doc-id" class="input" type="text" maxlength="128"
+                     spellcheck="false" placeholder="e.g. refund-policy-2026">
+            </div>
+
+            <div class="field">
+              <label for="paste-title">Title *</label>
+              <input id="paste-title" class="input" type="text" maxlength="200"
+                     placeholder="e.g. Billing & Refund Policy">
+            </div>
+
+            <div class="field">
+              <label for="paste-source-uri">Source URI (optional)</label>
+              <input id="paste-source-uri" class="input" type="text" maxlength="500"
+                     placeholder="https://docs.example.com/refunds">
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <label for="paste-content">Content *</label>
+                <span id="paste-char-count" class="hint">0 / 200,000</span>
+              </div>
+              <textarea id="paste-content" class="textarea" rows="5" maxlength="200000"
+                        placeholder="Paste markdown or plain text (at least 20 characters)..."></textarea>
+            </div>
+
+            <button id="paste-btn" class="btn btn-primary btn-full" type="submit">Index Text</button>
+          </form>
+
+          <div id="ingest-alert" class="alert hidden" role="status" aria-live="polite"></div>
+        </section>
+
+        <!-- Indexed Documents -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Indexed Documents <span id="doc-count" class="hint"></span></h2>
+            <button id="refresh-docs-btn" class="btn btn-sm" type="button">Refresh</button>
+          </div>
+
+          <div id="docs-alert" class="alert hidden" role="status" aria-live="polite"></div>
+          <div id="doc-list" class="doc-list">
+            <div class="empty-state">Enter your API key to view indexed documents.</div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right main pane: Ask -->
+      <section class="ask-pane">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Ask Knowledge Base</h2>
+            <span class="hint">Enter to ask · Shift+Enter for newline</span>
+          </div>
+
+          <form id="ask-form" novalidate>
+            <label for="question-input" class="sr-only">Question</label>
+            <textarea id="question-input" class="textarea" rows="3" maxlength="2000"
+                      placeholder="Ask a question grounded in your indexed documents…"></textarea>
+            <div id="question-hint" class="hint" style="margin-top: 4px;">3–2,000 characters</div>
+
+            <div class="ask-controls">
+              <div class="ask-options">
+                <div class="inline-field">
+                  <label for="top-k-select">Top K</label>
+                  <select id="top-k-select" class="select" style="width: 68px; padding: 4px 6px;">
+                    <option value="1">1</option>
+                    <option value="3">3</option>
+                    <option value="5" selected>5</option>
+                    <option value="8">8</option>
+                    <option value="10">10</option>
+                  </select>
+                </div>
+
+                <div class="mode-group" role="group" aria-label="Response mode">
+                  <button id="mode-stream" class="mode-btn active" type="button" title="POST /v1/ask/stream (SSE token streaming)">Stream</button>
+                  <button id="mode-audited" class="mode-btn" type="button" title="POST /v1/ask (structured output + citation auditor)">Audited</button>
+                </div>
+              </div>
+
+              <div class="ask-actions">
+                <button id="stop-btn" class="btn hidden" type="button">Stop</button>
+                <button id="ask-btn" class="btn btn-primary" type="submit">Ask</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="ask-alert" class="alert hidden" role="alert"></div>
+        </div>
+
+        <!-- Answer Card -->
+        <div id="answer-card" class="card hidden">
+          <div class="card-header">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h2 class="card-title">Answer</h2>
+              <span id="answer-badge" class="badge hidden"></span>
+              <span id="confidence-badge" class="badge hidden"></span>
+              <span id="dropped-badge" class="badge warn hidden"></span>
+            </div>
+            <button id="copy-answer-btn" class="btn btn-sm" type="button">Copy</button>
+          </div>
+
+          <div id="answer-body" class="answer-body"></div>
+          <div id="telemetry-bar" class="telemetry hidden"></div>
+        </div>
+
+        <!-- Sources Card -->
+        <div id="sources-card" class="card hidden">
+          <div class="card-header">
+            <h2 class="card-title">Sources <span id="sources-subtitle" class="hint"></span></h2>
+          </div>
+          <div id="sources-list" class="sources-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Validation rules matching app/schemas.py and app/security.py defaults
+      const NAMESPACE_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+      const DOC_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+      const ALLOWED_EXTS = [".txt", ".md", ".markdown"];
+      const CONTROL_CHARS_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+      const MIN_CONTENT_CHARS = 20;
+      const MAX_CONTENT_CHARS = 200000;
+      const MAX_UPLOAD_BYTES = 262144 - 4096; // Reserve headroom for multipart headers
+      const STORAGE_KEY_API = "docupulse_api_key";
+      const STORAGE_KEY_NS = "docupulse_namespace";
+
+      const state = {
+        mode: "stream", // "stream" | "audited"
+        selectedFile: null,
+        docIdAutoFilled: true,
+        isAsking: false,
+        abortController: null,
+        rawAnswer: "",
+        sources: [],
+        verifiedIds: new Set(),
+        docsReqSeq: 0,
+        pendingDeleteId: null,
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      const dom = {
+        statusPill: el("status-pill"),
+        statusText: el("status-text"),
+        namespaceInput: el("namespace-input"),
+        apiKeyInput: el("api-key-input"),
+        toggleKeyBtn: el("toggle-key-btn"),
+        tabUpload: el("tab-upload"),
+        tabPaste: el("tab-paste"),
+        uploadForm: el("upload-form"),
+        pasteForm: el("paste-form"),
+        dropzone: el("dropzone"),
+        dropzoneTitle: el("dropzone-title"),
+        dropzoneSub: el("dropzone-sub"),
+        fileInput: el("file-input"),
+        uploadDocId: el("upload-doc-id"),
+        uploadTitle: el("upload-title"),
+        uploadBtn: el("upload-btn"),
+        pasteDocId: el("paste-doc-id"),
+        pasteTitle: el("paste-title"),
+        pasteSourceUri: el("paste-source-uri"),
+        pasteContent: el("paste-content"),
+        pasteCharCount: el("paste-char-count"),
+        pasteBtn: el("paste-btn"),
+        ingestAlert: el("ingest-alert"),
+        refreshDocsBtn: el("refresh-docs-btn"),
+        docCount: el("doc-count"),
+        docsAlert: el("docs-alert"),
+        docList: el("doc-list"),
+        askForm: el("ask-form"),
+        questionInput: el("question-input"),
+        questionHint: el("question-hint"),
+        topKSelect: el("top-k-select"),
+        modeStream: el("mode-stream"),
+        modeAudited: el("mode-audited"),
+        askBtn: el("ask-btn"),
+        stopBtn: el("stop-btn"),
+        askAlert: el("ask-alert"),
+        answerCard: el("answer-card"),
+        answerBadge: el("answer-badge"),
+        confidenceBadge: el("confidence-badge"),
+        droppedBadge: el("dropped-badge"),
+        copyAnswerBtn: el("copy-answer-btn"),
+        answerBody: el("answer-body"),
+        telemetryBar: el("telemetry-bar"),
+        sourcesCard: el("sources-card"),
+        sourcesSubtitle: el("sources-subtitle"),
+        sourcesList: el("sources-list"),
+      };
+
+      // --- Utilities ---
+      function cleanText(value) {
+        return String(value ?? "").replace(CONTROL_CHARS_RE, "").trim();
+      }
+
+      function showAlert(target, message, kind = "err") {
+        target.textContent = message;
+        target.className = `alert ${kind}`;
+      }
+
+      function hideAlert(target) {
+        target.textContent = "";
+        target.className = "alert hidden";
+      }
+
+      function getNamespace() {
+        return dom.namespaceInput.value.trim();
+      }
+
+      function getApiKey() {
+        return dom.apiKeyInput.value.trim();
+      }
+
+      function validateNamespace(alertTarget) {
+        const ns = getNamespace();
+        if (!NAMESPACE_RE.test(ns)) {
+          dom.namespaceInput.classList.add("invalid");
+          if (alertTarget) {
+            showAlert(alertTarget, "Namespace must start with a lowercase letter/digit and use only a-z, 0-9, _ or - (max 64 chars).");
+          }
+          return null;
+        }
+        dom.namespaceInput.classList.remove("invalid");
+        return ns;
+      }
+
+      function requireApiKey(alertTarget) {
+        const key = getApiKey();
+        if (!key) {
+          dom.apiKeyInput.focus();
+          if (alertTarget) {
+            showAlert(alertTarget, "Enter your APP_API_KEY in the top-right API Key field first.", "warn");
+          }
+          return null;
+        }
+        return key;
+      }
+
+      function sanitizeDocIdFromFilename(filename) {
+        const base = filename.replace(/\.[^.]+$/, "");
+        let slug = base
+          .replace(/[^A-Za-z0-9._-]+/g, "-")
+          .replace(/^[^A-Za-z0-9]+/, "")
+          .replace(/-+/g, "-")
+          .slice(0, 128);
+        if (!slug || !DOC_ID_RE.test(slug)) {
+          slug = "doc-" + Date.now().toString(36);
+        }
+        return slug;
+      }
+
+      function formatError(res, body) {
+        const retryAfter = res.headers.get("Retry-After");
+        let msg = "";
+        if (body && typeof body === "object") {
+          msg = body.message || body.detail || body.error_code || "";
+        } else if (typeof body === "string" && body.trim()) {
+          msg = body.trim().slice(0, 240);
+        }
+        if (!msg) msg = `Request failed (${res.status} ${res.statusText || "error"}).`;
+        if (res.status === 401) msg = "Invalid or missing X-API-Key. Check the API Key field.";
+        if (res.status === 429 && retryAfter) msg += ` Retry after ${retryAfter}s.`;
+        return msg;
+      }
+
+      async function readErrorBody(res) {
+        const ct = res.headers.get("content-type") || "";
+        try {
+          if (ct.includes("application/json")) return await res.json();
+          return await res.text();
+        } catch {
+          return null;
+        }
+      }
+
+      function formatTimestamp(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        return d.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        return `${(bytes / 1024).toFixed(1)} KB`;
+      }
+
+      // --- Readiness probe ---
+      async function checkReadiness() {
+        try {
+          const res = await fetch("/ready", { cache: "no-store" });
+          if (res.ok) {
+            dom.statusPill.className = "status-pill ready";
+            dom.statusText.textContent = "Ready";
+          } else {
+            dom.statusPill.className = "status-pill offline";
+            dom.statusText.textContent = "Starting";
+          }
+        } catch {
+          dom.statusPill.className = "status-pill offline";
+          dom.statusText.textContent = "Offline";
+        }
+      }
+
+      // --- Documents list & delete ---
+      async function loadDocuments({ silentMissingKey = false } = {}) {
+        const key = getApiKey();
+        if (!key) {
+          dom.docCount.textContent = "";
+          if (!silentMissingKey) {
+            showAlert(dom.docsAlert, "Enter your API key to load documents.", "warn");
+          }
+          renderDocList([]);
+          return;
+        }
+
+        const ns = validateNamespace(dom.docsAlert);
+        if (!ns) return;
+
+        hideAlert(dom.docsAlert);
+        const seq = ++state.docsReqSeq;
+        dom.refreshDocsBtn.disabled = true;
+
+        try {
+          const res = await fetch(`/v1/documents?namespace=${encodeURIComponent(ns)}`, {
+            headers: { "X-API-Key": key },
+          });
+          if (seq !== state.docsReqSeq) return; // Discard stale response
+
+          if (!res.ok) {
+            const errBody = await readErrorBody(res);
+            showAlert(dom.docsAlert, formatError(res, errBody));
+            return;
+          }
+
+          const data = await res.json();
+          if (seq !== state.docsReqSeq) return;
+          state.pendingDeleteId = null;
+          dom.docCount.textContent = `(${data.total})`;
+          renderDocList(Array.isArray(data.documents) ? data.documents : []);
+        } catch {
+          if (seq === state.docsReqSeq) {
+            showAlert(dom.docsAlert, "Could not reach server. Is uvicorn running?");
+          }
+        } finally {
+          if (seq === state.docsReqSeq) {
+            dom.refreshDocsBtn.disabled = false;
+          }
+        }
+      }
+
+      function renderDocList(docs) {
+        dom.docList.replaceChildren();
+        if (!docs.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = getApiKey()
+            ? `No documents indexed in "${getNamespace() || "default"}" yet.`
+            : "Enter your API key to view indexed documents.";
+          dom.docList.appendChild(empty);
+          return;
+        }
+
+        for (const doc of docs) {
+          const item = document.createElement("div");
+          item.className = "doc-item";
+
+          const top = document.createElement("div");
+          top.className = "doc-item-top";
+
+          const info = document.createElement("div");
+          info.style.minWidth = "0";
+
+          const title = document.createElement("div");
+          title.className = "doc-title";
+          title.textContent = doc.title || doc.doc_id;
+
+          const idEl = document.createElement("div");
+          idEl.className = "doc-id";
+          idEl.textContent = doc.doc_id;
+
+          info.append(title, idEl);
+
+          const actions = document.createElement("div");
+          actions.className = "doc-actions";
+
+          if (state.pendingDeleteId === doc.doc_id) {
+            const confirmBtn = document.createElement("button");
+            confirmBtn.type = "button";
+            confirmBtn.className = "btn btn-sm btn-danger";
+            confirmBtn.textContent = "Confirm";
+            confirmBtn.addEventListener("click", () => deleteDocument(doc.doc_id, confirmBtn));
+
+            const cancelBtn = document.createElement("button");
+            cancelBtn.type = "button";
+            cancelBtn.className = "btn btn-sm";
+            cancelBtn.textContent = "Cancel";
+            cancelBtn.addEventListener("click", () => {
+              state.pendingDeleteId = null;
+              renderDocList(docs);
+            });
+
+            actions.append(confirmBtn, cancelBtn);
+          } else {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn btn-sm";
+            delBtn.textContent = "Delete";
+            delBtn.addEventListener("click", () => {
+              state.pendingDeleteId = doc.doc_id;
+              renderDocList(docs);
+            });
+            actions.append(delBtn);
+          }
+
+          top.append(info, actions);
+
+          const meta = document.createElement("div");
+          meta.className = "doc-meta";
+          const chunks = document.createElement("span");
+          chunks.textContent = `${doc.chunk_count} chunk${doc.chunk_count === 1 ? "" : "s"}`;
+          const dim = document.createElement("span");
+          dim.textContent = `${doc.embedding_dim}d`;
+          const updated = document.createElement("span");
+          updated.textContent = formatTimestamp(doc.updated_at);
+          meta.append(chunks, dim, updated);
+
+          item.append(top, meta);
+          dom.docList.appendChild(item);
+        }
+      }
+
+      async function deleteDocument(docId, btn) {
+        const key = requireApiKey(dom.docsAlert);
+        const ns = validateNamespace(dom.docsAlert);
+        if (!key || !ns) return;
+
+        btn.disabled = true;
+        hideAlert(dom.docsAlert);
+        try {
+          const url = `/v1/documents/${encodeURIComponent(docId)}?namespace=${encodeURIComponent(ns)}`;
+          const res = await fetch(url, {
+            method: "DELETE",
+            headers: { "X-API-Key": key },
+          });
+          if (!res.ok) {
+            const errBody = await readErrorBody(res);
+            showAlert(dom.docsAlert, formatError(res, errBody));
+            btn.disabled = false;
+            return;
+          }
+          state.pendingDeleteId = null;
+          await loadDocuments();
+        } catch {
+          showAlert(dom.docsAlert, "Network error while deleting document.");
+          btn.disabled = false;
+        }
+      }
+
+      // --- Upload handling ---
+      async function selectFile(file) {
+        hideAlert(dom.ingestAlert);
+        state.selectedFile = null;
+
+        if (!file) {
+          dom.dropzoneTitle.textContent = "Drop .md / .txt file or click to browse";
+          dom.dropzoneSub.textContent = "UTF-8 text only · 20+ chars · up to ~250 KB";
+          return;
+        }
+
+        const lower = file.name.toLowerCase();
+        const hasAllowedExt = ALLOWED_EXTS.some((ext) => lower.endsWith(ext));
+        if (!hasAllowedExt) {
+          dom.fileInput.value = "";
+          showAlert(dom.ingestAlert, `Unsupported file type. Allowed: ${ALLOWED_EXTS.join(", ")}.`);
+          return;
+        }
+
+        if (file.size === 0) {
+          dom.fileInput.value = "";
+          showAlert(dom.ingestAlert, "File is empty.");
+          return;
+        }
+
+        if (file.size > MAX_UPLOAD_BYTES) {
+          dom.fileInput.value = "";
+          showAlert(dom.ingestAlert, `File is ${formatBytes(file.size)}; upload limit is ~252 KB.`);
+          return;
+        }
+
+        // Strict UTF-8 check + min content length check matching backend DocumentIngestRequest
+        try {
+          const buf = await file.arrayBuffer();
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+          const cleaned = cleanText(text);
+          if (cleaned.length < MIN_CONTENT_CHARS) {
+            dom.fileInput.value = "";
+            showAlert(dom.ingestAlert, `Document must contain at least ${MIN_CONTENT_CHARS} printable characters.`);
+            return;
+          }
+          if (cleaned.length > MAX_CONTENT_CHARS) {
+            dom.fileInput.value = "";
+            showAlert(dom.ingestAlert, `Document exceeds ${MAX_CONTENT_CHARS.toLocaleString()} characters.`);
+            return;
+          }
+        } catch {
+          dom.fileInput.value = "";
+          showAlert(dom.ingestAlert, "Uploaded file must be valid UTF-8 text.");
+          return;
+        }
+
+        state.selectedFile = file;
+        dom.dropzoneTitle.textContent = file.name;
+        dom.dropzoneSub.textContent = `${formatBytes(file.size)} · Ready to upload`;
+
+        if (!dom.uploadDocId.value.trim() || state.docIdAutoFilled) {
+          dom.uploadDocId.value = sanitizeDocIdFromFilename(file.name);
+          state.docIdAutoFilled = true;
+        }
+      }
+
+      async function handleUploadSubmit(e) {
+        e.preventDefault();
+        hideAlert(dom.ingestAlert);
+
+        const key = requireApiKey(dom.ingestAlert);
+        const ns = validateNamespace(dom.ingestAlert);
+        if (!key || !ns) return;
+
+        if (!state.selectedFile) {
+          showAlert(dom.ingestAlert, "Choose a .md or .txt file to upload.");
+          return;
+        }
+
+        const docId = dom.uploadDocId.value.trim();
+        if (!DOC_ID_RE.test(docId)) {
+          dom.uploadDocId.classList.add("invalid");
+          showAlert(dom.ingestAlert, "Document ID must start with a letter/digit and use only A-Z, a-z, 0-9, ., _, or -.");
+          return;
+        }
+        dom.uploadDocId.classList.remove("invalid");
+
+        const title = cleanText(dom.uploadTitle.value);
+        if (title && title.length < 2) {
+          showAlert(dom.ingestAlert, "Title must be at least 2 characters (or leave blank to use filename).");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", state.selectedFile);
+        formData.append("doc_id", docId);
+        formData.append("namespace", ns);
+        if (title) formData.append("title", title);
+
+        dom.uploadBtn.disabled = true;
+        dom.uploadBtn.textContent = "Indexing…";
+        try {
+          const res = await fetch("/v1/documents/upload", {
+            method: "POST",
+            headers: { "X-API-Key": key },
+            body: formData,
+          });
+          if (!res.ok) {
+            const errBody = await readErrorBody(res);
+            showAlert(dom.ingestAlert, formatError(res, errBody));
+            return;
+          }
+          const data = await res.json();
+          const statusMsg = data.status === "skipped_unchanged"
+            ? `Skipped "${data.doc_id}" (content unchanged, ${data.chunk_count} chunks).`
+            : `Indexed "${data.doc_id}" — ${data.chunk_count} chunks in ${data.latency_ms} ms.`;
+          showAlert(dom.ingestAlert, statusMsg, "ok");
+
+          state.selectedFile = null;
+          state.docIdAutoFilled = true;
+          dom.fileInput.value = "";
+          dom.uploadDocId.value = "";
+          dom.uploadTitle.value = "";
+          dom.dropzoneTitle.textContent = "Drop .md / .txt file or click to browse";
+          dom.dropzoneSub.textContent = "UTF-8 text only · 20+ chars · up to ~250 KB";
+          await loadDocuments();
+        } catch {
+          showAlert(dom.ingestAlert, "Network error while uploading file.");
+        } finally {
+          dom.uploadBtn.disabled = false;
+          dom.uploadBtn.textContent = "Upload & Index";
+        }
+      }
+
+      // --- Paste text ingest ---
+      async function handlePasteSubmit(e) {
+        e.preventDefault();
+        hideAlert(dom.ingestAlert);
+
+        const key = requireApiKey(dom.ingestAlert);
+        const ns = validateNamespace(dom.ingestAlert);
+        if (!key || !ns) return;
+
+        const docId = dom.pasteDocId.value.trim();
+        const title = cleanText(dom.pasteTitle.value);
+        const sourceUri = dom.pasteSourceUri.value.trim();
+        const content = cleanText(dom.pasteContent.value);
+
+        if (!DOC_ID_RE.test(docId)) {
+          dom.pasteDocId.classList.add("invalid");
+          showAlert(dom.ingestAlert, "Invalid Document ID format.");
+          return;
+        }
+        dom.pasteDocId.classList.remove("invalid");
+
+        if (title.length < 2 || title.length > 200) {
+          dom.pasteTitle.classList.add("invalid");
+          showAlert(dom.ingestAlert, "Title must be 2–200 characters.");
+          return;
+        }
+        dom.pasteTitle.classList.remove("invalid");
+
+        if (content.length < MIN_CONTENT_CHARS || content.length > MAX_CONTENT_CHARS) {
+          dom.pasteContent.classList.add("invalid");
+          showAlert(dom.ingestAlert, `Content must be ${MIN_CONTENT_CHARS}–${MAX_CONTENT_CHARS.toLocaleString()} characters.`);
+          return;
+        }
+        dom.pasteContent.classList.remove("invalid");
+
+        if (sourceUri.length > 500) {
+          showAlert(dom.ingestAlert, "Source URI must be at most 500 characters.");
+          return;
+        }
+
+        const payload = {
+          doc_id: docId,
+          namespace: ns,
+          title,
+          content,
+          source_uri: sourceUri || null,
+        };
+
+        // Guard JSON body byte size against MAX_REQUEST_BODY_BYTES
+        const bodyBytes = new TextEncoder().encode(JSON.stringify(payload)).length;
+        if (bodyBytes > 262144) {
+          showAlert(dom.ingestAlert, `Payload is ${formatBytes(bodyBytes)}; server limit is 256 KB.`);
+          return;
+        }
+
+        dom.pasteBtn.disabled = true;
+        dom.pasteBtn.textContent = "Indexing…";
+        try {
+          const res = await fetch("/v1/documents", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-API-Key": key,
+            },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            const errBody = await readErrorBody(res);
+            showAlert(dom.ingestAlert, formatError(res, errBody));
+            return;
+          }
+          const data = await res.json();
+          const statusMsg = data.status === "skipped_unchanged"
+            ? `Skipped "${data.doc_id}" (content unchanged, ${data.chunk_count} chunks).`
+            : `Indexed "${data.doc_id}" — ${data.chunk_count} chunks in ${data.latency_ms} ms.`;
+          showAlert(dom.ingestAlert, statusMsg, "ok");
+          await loadDocuments();
+        } catch {
+          showAlert(dom.ingestAlert, "Network error while indexing document.");
+        } finally {
+          dom.pasteBtn.disabled = false;
+          dom.pasteBtn.textContent = "Index Text";
+        }
+      }
+
+      // --- Answer & Sources rendering (XSS-safe DOM nodes only) ---
+      function renderAnswerWithCitations(text) {
+        dom.answerBody.replaceChildren();
+        const availableIds = new Set(state.sources.map((s) => s.citation_id));
+        const regex = /\[(C\d+)\]/g;
+        let lastIndex = 0;
+        let match;
+
+        while ((match = regex.exec(text)) !== null) {
+          if (match.index > lastIndex) {
+            dom.answerBody.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          }
+          const cid = match[1];
+          if (availableIds.has(cid)) {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "cite-chip";
+            chip.textContent = `[${cid}]`;
+            chip.title = `Jump to source ${cid}`;
+            chip.addEventListener("click", () => highlightSource(cid));
+            dom.answerBody.appendChild(chip);
+          } else {
+            dom.answerBody.appendChild(document.createTextNode(match[0]));
+          }
+          lastIndex = regex.lastIndex;
+        }
+
+        if (lastIndex < text.length) {
+          dom.answerBody.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+      }
+
+      function highlightSource(cid) {
+        const card = dom.sourcesList.querySelector(`[data-citation-id="${cid}"]`);
+        if (!card) return;
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        card.classList.add("highlight");
+        setTimeout(() => card.classList.remove("highlight"), 1400);
+      }
+
+      function renderSources(sources, verifiedSet = null) {
+        state.sources = Array.isArray(sources) ? sources : [];
+        dom.sourcesList.replaceChildren();
+
+        if (!state.sources.length) {
+          dom.sourcesCard.classList.add("hidden");
+          return;
+        }
+
+        dom.sourcesCard.classList.remove("hidden");
+        dom.sourcesSubtitle.textContent = verifiedSet && verifiedSet.size
+          ? `(${verifiedSet.size} cited / ${state.sources.length} retrieved)`
+          : `(${state.sources.length} retrieved)`;
+
+        for (const s of state.sources) {
+          const card = document.createElement("div");
+          card.className = "source-card";
+          card.dataset.citationId = s.citation_id;
+
+          const top = document.createElement("div");
+          top.className = "source-top";
+
+          const heading = document.createElement("div");
+          heading.className = "source-heading";
+
+          const idBadge = document.createElement("span");
+          idBadge.className = "badge info";
+          idBadge.style.fontFamily = "var(--mono)";
+          idBadge.textContent = s.citation_id;
+          heading.appendChild(idBadge);
+
+          if (verifiedSet && verifiedSet.has(s.citation_id)) {
+            const citedBadge = document.createElement("span");
+            citedBadge.className = "badge ok";
+            citedBadge.textContent = "Cited";
+            heading.appendChild(citedBadge);
+          }
+
+          const title = document.createElement("span");
+          title.className = "source-title";
+          title.textContent = s.title || s.doc_id;
+          heading.appendChild(title);
+
+          const scores = document.createElement("div");
+          scores.className = "source-scores";
+
+          const rrf = document.createElement("span");
+          rrf.textContent = `RRF ${Number(s.rrf_score).toFixed(4)}`;
+          scores.appendChild(rrf);
+
+          if (s.vector_score !== null && s.vector_score !== undefined) {
+            const vec = document.createElement("span");
+            vec.textContent = `Vec ${Number(s.vector_score).toFixed(3)}${s.vector_rank ? ` (#${s.vector_rank})` : ""}`;
+            scores.appendChild(vec);
+          }
+
+          if (s.bm25_rank !== null && s.bm25_rank !== undefined) {
+            const bm = document.createElement("span");
+            bm.textContent = `BM25 #${s.bm25_rank}`;
+            scores.appendChild(bm);
+          }
+
+          top.append(heading, scores);
+
+          const sec = document.createElement("div");
+          sec.className = "source-section";
+          sec.textContent = `${s.doc_id} · ${s.section_path || "Document"}`;
+
+          const excerpt = document.createElement("div");
+          excerpt.className = "source-excerpt";
+          excerpt.textContent = s.excerpt || "";
+
+          card.append(top, sec, excerpt);
+          dom.sourcesList.appendChild(card);
+        }
+      }
+
+      function renderTelemetry(items) {
+        dom.telemetryBar.replaceChildren();
+        const valid = items.filter(Boolean);
+        if (!valid.length) {
+          dom.telemetryBar.classList.add("hidden");
+          return;
+        }
+        for (const text of valid) {
+          const span = document.createElement("span");
+          span.textContent = text;
+          dom.telemetryBar.appendChild(span);
+        }
+        dom.telemetryBar.classList.remove("hidden");
+      }
+
+      function setAsking(active) {
+        state.isAsking = active;
+        dom.askBtn.disabled = active;
+        dom.askBtn.textContent = active ? "Thinking…" : "Ask";
+        dom.stopBtn.classList.toggle("hidden", !(active && state.mode === "stream"));
+      }
+
+      function resetAnswerUI() {
+        state.rawAnswer = "";
+        state.sources = [];
+        state.verifiedIds = new Set();
+        dom.answerBody.textContent = "";
+        dom.answerBody.classList.remove("cursor-blink");
+        dom.answerBadge.className = "badge hidden";
+        dom.confidenceBadge.className = "badge hidden";
+        dom.droppedBadge.className = "badge warn hidden";
+        dom.telemetryBar.classList.add("hidden");
+        dom.sourcesCard.classList.add("hidden");
+        dom.sourcesList.replaceChildren();
+      }
+
+      function setBadge(target, text, cls) {
+        target.textContent = text;
+        target.className = `badge ${cls}`;
+      }
+
+      // --- Ask: Streaming SSE (`POST /v1/ask/stream`) ---
+      async function runStreamAsk(payload, key) {
+        const controller = new AbortController();
+        state.abortController = controller;
+
+        dom.answerCard.classList.remove("hidden");
+        dom.answerBody.classList.add("cursor-blink");
+        setBadge(dom.answerBadge, "Streaming", "info");
+
+        const res = await fetch("/v1/ask/stream", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Key": key,
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          const errBody = await readErrorBody(res);
+          throw new Error(formatError(res, errBody));
+        }
+
+        if (!res.body) {
+          throw new Error("Streaming response body is unavailable in this browser.");
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        const dispatchEvent = (rawFrame) => {
+          const lines = rawFrame.split(/\r?\n/);
+          let eventName = "message";
+          const dataLines = [];
+
+          for (const line of lines) {
+            if (!line || line.startsWith(":")) continue;
+            if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith("data:")) {
+              dataLines.push(line.slice(5).trimStart());
+            }
+          }
+
+          if (!dataLines.length) return;
+          const rawData = dataLines.join("\n");
+          let parsed;
+          try {
+            parsed = JSON.parse(rawData);
+          } catch {
+            return;
+          }
+
+          if (eventName === "sources") {
+            renderSources(parsed);
+          } else if (eventName === "token") {
+            state.rawAnswer += parsed.text || "";
+            renderAnswerWithCitations(state.rawAnswer);
+          } else if (eventName === "done") {
+            dom.answerBody.classList.remove("cursor-blink");
+            if (parsed.abstained_before_llm) {
+              setBadge(dom.answerBadge, "Abstained (no evidence)", "warn");
+            } else {
+              setBadge(dom.answerBadge, "Streamed", "ok");
+            }
+            renderTelemetry([
+              parsed.ttft_ms != null ? `TTFT ${parsed.ttft_ms}ms` : "",
+              parsed.embedding_ms != null ? `Embed ${parsed.embedding_ms}ms` : "",
+              parsed.retrieval_ms != null ? `Retrieve ${parsed.retrieval_ms}ms` : "",
+              parsed.total_ms != null ? `Total ${parsed.total_ms}ms` : "",
+              parsed.total_tokens ? `${parsed.total_tokens} tok` : "",
+              parsed.model || "",
+            ]);
+          } else if (eventName === "error") {
+            dom.answerBody.classList.remove("cursor-blink");
+            setBadge(dom.answerBadge, "Error", "warn");
+            showAlert(dom.askAlert, parsed.message || parsed.error_code || "Stream error.");
+          }
+        };
+
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+
+            // Split on blank line (\n\n or \r\n\r\n)
+            const frames = buffer.split(/\r?\n\r?\n/);
+            buffer = frames.pop() || "";
+            for (const frame of frames) {
+              if (frame.trim()) dispatchEvent(frame);
+            }
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) dispatchEvent(buffer);
+        } finally {
+          dom.answerBody.classList.remove("cursor-blink");
+          state.abortController = null;
+        }
+      }
+
+      // --- Ask: Audited JSON (`POST /v1/ask`) ---
+      async function runAuditedAsk(payload, key) {
+        const res = await fetch("/v1/ask", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Key": key,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const errBody = await readErrorBody(res);
+          throw new Error(formatError(res, errBody));
+        }
+
+        const data = await res.json();
+        const verifiedIds = new Set((data.citations || []).map((c) => c.citation_id));
+        state.verifiedIds = verifiedIds;
+        state.rawAnswer = data.answer || "";
+
+        dom.answerCard.classList.remove("hidden");
+        renderSources(data.retrieved_sources || data.citations || [], verifiedIds);
+        renderAnswerWithCitations(state.rawAnswer);
+
+        const tel = data.telemetry || {};
+        if (data.grounded) {
+          setBadge(dom.answerBadge, "Grounded", "ok");
+          setBadge(dom.confidenceBadge, `Conf ${Math.round((data.confidence || 0) * 100)}%`, "info");
+        } else if (tel.abstained_before_llm) {
+          setBadge(dom.answerBadge, "Abstained (no evidence)", "warn");
+        } else {
+          setBadge(dom.answerBadge, "Abstained", "warn");
+        }
+
+        if (Array.isArray(tel.dropped_invalid_citations) && tel.dropped_invalid_citations.length) {
+          setBadge(
+            dom.droppedBadge,
+            `Dropped invalid: ${tel.dropped_invalid_citations.join(", ")}`,
+            "warn"
+          );
+        }
+
+        renderTelemetry([
+          tel.embedding_ms != null ? `Embed ${tel.embedding_ms}ms` : "",
+          tel.retrieval_ms != null ? `Retrieve ${tel.retrieval_ms}ms` : "",
+          tel.generation_ms != null ? `Gen ${tel.generation_ms}ms` : "",
+          tel.total_ms != null ? `Total ${tel.total_ms}ms` : "",
+          tel.candidates_vector != null ? `Vec ${tel.candidates_vector} / BM25 ${tel.candidates_bm25}` : "",
+          tel.total_tokens ? `${tel.total_tokens} tok` : "",
+          tel.thinking_tokens ? `Think ${tel.thinking_tokens} tok` : "",
+          data.model || "",
+        ]);
+      }
+
+      async function handleAskSubmit(e) {
+        e.preventDefault();
+        if (state.isAsking) return;
+
+        hideAlert(dom.askAlert);
+        const key = requireApiKey(dom.askAlert);
+        const ns = validateNamespace(dom.askAlert);
+        if (!key || !ns) return;
+
+        const question = cleanText(dom.questionInput.value);
+        if (question.length < 3 || question.length > 2000) {
+          dom.questionInput.classList.add("invalid");
+          dom.questionHint.className = "hint error";
+          dom.questionHint.textContent = "Question must be 3–2,000 printable characters.";
+          return;
+        }
+        dom.questionInput.classList.remove("invalid");
+        dom.questionHint.className = "hint";
+        dom.questionHint.textContent = "3–2,000 characters";
+
+        const topK = Math.min(10, Math.max(1, parseInt(dom.topKSelect.value, 10) || 5));
+        const payload = { question, namespace: ns, top_k: topK };
+
+        resetAnswerUI();
+        setAsking(true);
+
+        try {
+          if (state.mode === "stream") {
+            await runStreamAsk(payload, key);
+          } else {
+            await runAuditedAsk(payload, key);
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            setBadge(dom.answerBadge, "Stopped", "warn");
+          } else {
+            dom.answerCard.classList.toggle("hidden", !state.rawAnswer);
+            showAlert(dom.askAlert, err?.message || "Unexpected error while asking.");
+          }
+        } finally {
+          setAsking(false);
+        }
+      }
+
+      // --- Event wiring ---
+      function switchTab(tab) {
+        const isUpload = tab === "upload";
+        dom.tabUpload.classList.toggle("active", isUpload);
+        dom.tabUpload.setAttribute("aria-selected", String(isUpload));
+        dom.tabPaste.classList.toggle("active", !isUpload);
+        dom.tabPaste.setAttribute("aria-selected", String(!isUpload));
+        dom.uploadForm.classList.toggle("hidden", !isUpload);
+        dom.pasteForm.classList.toggle("hidden", isUpload);
+        hideAlert(dom.ingestAlert);
+      }
+
+      dom.tabUpload.addEventListener("click", () => switchTab("upload"));
+      dom.tabPaste.addEventListener("click", () => switchTab("paste"));
+
+      dom.toggleKeyBtn.addEventListener("click", () => {
+        const hidden = dom.apiKeyInput.type === "password";
+        dom.apiKeyInput.type = hidden ? "text" : "password";
+        dom.toggleKeyBtn.textContent = hidden ? "Hide" : "Show";
+      });
+
+      dom.apiKeyInput.addEventListener("input", () => {
+        const val = dom.apiKeyInput.value.trim();
+        try {
+          if (val) localStorage.setItem(STORAGE_KEY_API, val);
+          else localStorage.removeItem(STORAGE_KEY_API);
+        } catch { /* ignore storage errors */ }
+      });
+
+      dom.apiKeyInput.addEventListener("change", () => loadDocuments({ silentMissingKey: true }));
+
+      let nsTimer = null;
+      dom.namespaceInput.addEventListener("input", () => {
+        const ns = getNamespace();
+        if (NAMESPACE_RE.test(ns)) {
+          dom.namespaceInput.classList.remove("invalid");
+          try { localStorage.setItem(STORAGE_KEY_NS, ns); } catch { /* ignore */ }
+          clearTimeout(nsTimer);
+          nsTimer = setTimeout(() => loadDocuments({ silentMissingKey: true }), 350);
+        } else {
+          dom.namespaceInput.classList.add("invalid");
+        }
+      });
+
+      dom.refreshDocsBtn.addEventListener("click", () => loadDocuments());
+
+      // Dropzone events
+      dom.dropzone.addEventListener("click", () => dom.fileInput.click());
+      dom.dropzone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          dom.fileInput.click();
+        }
+      });
+      dom.fileInput.addEventListener("change", () => selectFile(dom.fileInput.files?.[0] || null));
+      ["dragenter", "dragover"].forEach((evt) => {
+        dom.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dom.dropzone.classList.add("dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        dom.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dom.dropzone.classList.remove("dragover");
+        });
+      });
+      dom.dropzone.addEventListener("drop", (e) => {
+        const file = e.dataTransfer?.files?.[0] || null;
+        if (file) selectFile(file);
+      });
+
+      dom.uploadDocId.addEventListener("input", () => {
+        state.docIdAutoFilled = false;
+        dom.uploadDocId.classList.remove("invalid");
+      });
+      dom.uploadForm.addEventListener("submit", handleUploadSubmit);
+
+      dom.pasteContent.addEventListener("input", () => {
+        dom.pasteCharCount.textContent = `${dom.pasteContent.value.length.toLocaleString()} / 200,000`;
+        dom.pasteContent.classList.remove("invalid");
+      });
+      dom.pasteForm.addEventListener("submit", handlePasteSubmit);
+
+      // Mode toggle
+      const setMode = (mode) => {
+        state.mode = mode;
+        dom.modeStream.classList.toggle("active", mode === "stream");
+        dom.modeAudited.classList.toggle("active", mode === "audited");
+      };
+      dom.modeStream.addEventListener("click", () => setMode("stream"));
+      dom.modeAudited.addEventListener("click", () => setMode("audited"));
+
+      // Ask form
+      dom.askForm.addEventListener("submit", handleAskSubmit);
+      dom.questionInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          dom.askForm.requestSubmit();
+        }
+      });
+      dom.stopBtn.addEventListener("click", () => {
+        if (state.abortController) state.abortController.abort();
+      });
+
+      dom.copyAnswerBtn.addEventListener("click", async () => {
+        if (!state.rawAnswer) return;
+        try {
+          await navigator.clipboard.writeText(state.rawAnswer);
+          dom.copyAnswerBtn.textContent = "Copied";
+          setTimeout(() => { dom.copyAnswerBtn.textContent = "Copy"; }, 1200);
+        } catch {
+          dom.copyAnswerBtn.textContent = "Failed";
+          setTimeout(() => { dom.copyAnswerBtn.textContent = "Copy"; }, 1200);
+        }
+      });
+
+      // --- Init ---
+      try {
+        const savedKey = localStorage.getItem(STORAGE_KEY_API);
+        const savedNs = localStorage.getItem(STORAGE_KEY_NS);
+        if (savedKey) dom.apiKeyInput.value = savedKey;
+        if (savedNs && NAMESPACE_RE.test(savedNs)) dom.namespaceInput.value = savedNs;
+      } catch { /* ignore storage errors */ }
+
+      checkReadiness();
+      loadDocuments({ silentMissingKey: true });
+    })();
+  </script>
+</body>
+</html>
